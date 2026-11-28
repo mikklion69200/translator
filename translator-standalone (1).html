@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مترجم كلمة بكلمة</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#eef0f4;color:#14171f;font-family:system-ui,'DejaVu Sans',sans-serif}
+header{background:#1a5fb4;color:#fff;padding:14px 16px;font-size:19px;font-weight:700}
+main{max-width:980px;margin:auto;padding:14px}
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:14px;box-shadow:0 1px 3px #0002}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+button,.btn{background:#1a5fb4;color:#fff;border:0;border-radius:9px;padding:11px 16px;font-size:16px;cursor:pointer}
+button.s{background:#fff;color:#1a5fb4;border:1px solid #1a5fb4}button.r{background:#c0392b}button:disabled{opacity:.5}
+#cv{max-width:100%;max-height:300px;display:none;margin:8px auto;border-radius:8px}
+progress{width:100%;height:10px}#st{font-size:14px;color:#444;min-height:20px;margin-top:4px}
+textarea,input{width:100%;border:1px solid #bbb;border-radius:8px;padding:9px;font-size:16px}
+details{margin-top:8px;font-size:14px;color:#555}
+#wrap{overflow-x:auto;border:1px solid #ddd;border-radius:8px}
+#out{background:#fff;color:#111;padding:22px;direction:ltr;text-align:left;width:1000px}
+.p{margin:0 0 20px}.p.H .e{font-weight:700}
+.w{display:inline-flex;flex-direction:column;align-items:center;margin:0 5px 12px;vertical-align:top;cursor:pointer;break-inside:avoid}
+.a{font-size:16px;color:#c0392b;direction:rtl;line-height:1.5;white-space:nowrap;font-weight:700;min-width:10px;min-height:24px}
+.e{font-size:21px;line-height:1.35}
+#pop{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;padding:16px;z-index:9}
+#pop>div{background:#fff;border-radius:14px;padding:16px;width:100%;max-width:420px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chips span{background:#e8f0fb;color:#1a5fb4;border-radius:14px;padding:5px 11px;cursor:pointer}
+@media print{body *{visibility:hidden}#out,#out *{visibility:visible}#out{position:absolute;left:0;top:0;width:100%}}
+</style></head><body>
+<header>📖 مترجم كلمة بكلمة — إنكليزي ← عربي</header>
+<main>
+<div class="card">
+ <div class="row"><label class="btn">📷 اختر صورة<input id="f" type="file" accept="image/*" hidden></label>
+ <button class="s" id="rl">↺</button><button class="s" id="rr">↻</button>
+ <label style="font-size:14px"><input id="cl" type="checkbox" checked style="width:auto"> إزالة الحبر الملوّن (أحمر/أزرق) وتحسين الصورة</label></div>
+ <canvas id="cv"></canvas>
+ <details><summary>أو الصق نص إنكليزي بدل الصورة</summary><textarea id="t" dir="ltr" rows="5"></textarea></details>
+ <div class="row"><button id="go">ترجم</button></div>
+ <progress id="pg" max="100" value="0" hidden></progress><div id="st">اتجاه الصورة يتحدد تلقائياً — ما تحتاج تدوّرها.</div>
+</div>
+<div class="card" id="res" hidden>
+ <div class="row"><button id="png">💾 صورة PNG</button><button class="s" id="pdf">📄 PDF</button></div>
+ <div style="font-size:13px;color:#666;margin-bottom:6px">اضغط على أي كلمة لتغيير ترجمتها أو تصحيح الكلمة أو حذفها.</div>
+ <div id="wrap"><div id="out"></div></div>
+</div>
+</main>
+<div id="pop" hidden><div>
+ <div style="font-size:13px;color:#666">الكلمة الإنكليزية</div><input id="pe" dir="ltr">
+ <div style="font-size:13px;color:#666;margin-top:8px">الترجمة</div><input id="pa" dir="rtl">
+ <div class="chips" id="alts"></div>
+ <div class="row"><button id="ok">حفظ</button><button class="r" id="del">حذف الكلمة</button><button class="s" id="no">إلغاء</button></div>
+</div></div>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),st=m=>$('st').textContent=m;
+const G={};("the=ال|a=(نكرة)|an=(نكرة)|of=من|in=في|is=يكون|are=يكونون|was=كان|to=إلى|and=و|or=أو|and/or=و/أو|not=لا|no=لا|that=التي|this=هذا|these=هذه|it=هو|they=هم|you=أنت|your=خاصتك|can=يمكن|may=قد|will=سوف|for=لأجل|from=من|by=بواسطة|on=على|at=في|as=ك|with=مع|without=بدون|after=بعد|before=قبل|all=كل|some=بعض|many=كثير|most=أغلب|more=أكثر|also=أيضاً|if=إذا|so=لذلك|because=لأن|what=ما|which=الذي|who=من|when=عندما|where=حيث|then=ثم|there=يوجد|do=يفعل|does=(مساعد)|has=لديه|have=لديهم|been=تم|be=يكون|but=لكن|other=آخر|each=كل|such=مثل|only=فقط|very=جداً|usually=عادةً|mostly=غالباً|never=أبداً|really=حقاً|actually=فعلاً|readily=بسهولة|significantly=بشكل كبير|possibly=ربما|known=معروف|called=تُسمّى|use=يستخدم|get=يحصل|help=يساعد|helps=يساعد|aid=يساعد في|cause=يسبّب|develop=تظهر|depend=تعتمد|require=تتطلب|occur=يحدث|infects=يصيب|destroys=يدمّر|treats=يعالج|spread=ينتشر|heal=تلتئم|soften=يلين|lead=تؤدي|leaving=تاركة|medical=طبي|laboratory=مختبر|microbiology=الأحياء المجهرية|first=الأول|class=صف|assist=مساعد|prof=أستاذ|dr=دكتور|obligate=إجبارية|intracellular=داخل الخلية|particles=جسيمات|host=مضيف|cells=خلايا|cell=خلية|replication=تضاعف|metabolism=أيض|growth=نمو|viruses=فيروسات|virus=فيروس|specific=نوعي|example=مثال|human=بشري|immunodeficiency=نقص المناعة|hiv=إتش آي في|hpv=إتش بي في|hpvs=إتش بي في|hsv=إتش إس في|helper=مساعدة|lymphocytes=لمفاويات|bacterial=بكتيرية|bacteriophage=العاثية|cutaneous=جلدية|viral=فيروسية|diseases=أمراض|disease=مرض|wart=ثؤلول|warts=ثآليل|verruca=ثؤلول|papillomaviruses=فيروسات حليمية|spectrum=طيف|squamous=حرشفية|carcinoma=سرطانة|skin=الجلد|mucous=مخاطية|membranes=أغشية|incidence=نسبة حدوث|types=أنواع|type=نوع|highest=الأعلى|children=أطفال|adolescents=مراهقين|direct=مباشر|contact=تماس|autoinoculation=تلقيح ذاتي|inoculation=تلقيح|inoculum=كمية العدوى|clinical=سريرية|manifestations=مظاهر|infection=عدوى|mo=شهر|size=حجم|immune=مناعية|status=حالة|anatomic=تشريحي|site=موقع|treatment=العلاج|creams=كريمات|medicated=علاجية|plasters=لصقات|gels=هلامات|available=متوفرة|over-the-counter=بدون وصفة|products=منتجات|local=محلية|pharmacy=صيدلية|salicylic=ساليسيليك|acid=حامض|key=رئيسي|ingredient=مكوّن|face=الوجه|scarring=ندبات|scar=ندبة|herpes=هربس|simplex=بسيط|part=جزء|herpesvirus=فيروس الهربس|family=عائلة|cold=برد|sores=قروح|fever=حمّى|blisters=بثور|common=شائعة|tiny=صغيرة جداً|fluid-filled=مليئة بسائل|around=حول|lips=الشفاه|weeks=أسابيع|two=اثنين|three=ثلاثة|person=شخص|close=قريب|bad=سيئة|local=محلية|pg=صفحة").split('|').forEach(s=>{const i=s.indexOf('=');G[s.slice(0,i)]=s.slice(i+1)});
+let cache={};try{cache=JSON.parse(localStorage.wt2||'{}')}catch(e){}
+const keep=()=>{try{localStorage.wt2=JSON.stringify(cache)}catch(e){}};
+const key=t=>t.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g,'').toLowerCase();
+const lookup=k=>G[k]??cache[k]??'؟';
+let src=null,model=[],CT=null;
+const cv=$('cv');
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w|0;c.height=h|0;return c};
+function show(c){cv.width=c.width;cv.height=c.height;cv.getContext('2d').drawImage(c,0,0);cv.style.display='block'}
+function scaleTo(c,m){const s=Math.min(1,m/Math.max(c.width,c.height));if(s===1)return c;const o=mk(c.width*s,c.height*s);o.getContext('2d').drawImage(c,0,0,o.width,o.height);return o}
+function rot(c,d){d=((d%360)+360)%360;if(!d)return c;const q=d%180,o=mk(q?c.height:c.width,q?c.width:c.height),g=o.getContext('2d');g.translate(o.width/2,o.height/2);g.rotate(d*Math.PI/180);g.drawImage(c,-c.width/2,-c.height/2);return o}
+function prep(c,clean){const W=c.width,H=c.height,n=W*H,o=mk(W,H),g=o.getContext('2d');g.drawImage(c,0,0);
+ const im=g.getImageData(0,0,W,H),d=im.data,gr=new Uint8ClampedArray(n);
+ for(let i=0;i<n;i++){const r=d[i*4],x=d[i*4+1],b=d[i*4+2];gr[i]=clean?Math.max(r,x,b):r*.3+x*.59+b*.11}
+ const gi=new ImageData(W,H);for(let i=0;i<n;i++){gi.data[i*4]=gi.data[i*4+1]=gi.data[i*4+2]=gr[i];gi.data[i*4+3]=255}
+ const a=mk(W,H);a.getContext('2d').putImageData(gi,0,0);
+ const sm=mk(Math.max(8,W>>4),Math.max(8,H>>4));sm.getContext('2d').drawImage(a,0,0,sm.width,sm.height);
+ const bc=mk(W,H),bg=bc.getContext('2d');bg.drawImage(sm,0,0,W,H);const bd=bg.getImageData(0,0,W,H).data;
+ for(let i=0;i<n;i++){let v=gr[i]/Math.max(bd[i*4],1)*235;v=(v-120)*1.5+128;const k=v<0?0:v>255?255:v;d[i*4]=d[i*4+1]=d[i*4+2]=k}
+ g.putImageData(im,0,0);return o}
+$('f').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();
+ im.onload=()=>{src=scaleTo((()=>{const c=mk(im.width,im.height);c.getContext('2d').drawImage(im,0,0);return c})(),2600);show(src)};im.src=URL.createObjectURL(f)};
+$('rl').onclick=()=>{if(src){src=rot(src,-90);show(src)}};$('rr').onclick=()=>{if(src){src=rot(src,90);show(src)}};
+const COMMON=new Set('the and of in is to that are for as with by on it this or be can from at your you not'.split(' '));
+const score=d=>{let s=0;for(const w of d.words||[]){const t=w.text.toLowerCase().replace(/[^a-z]/g,'');if(w.confidence>55&&t.length>=2)s+=COMMON.has(t)?3:1}return s};
+const good=w=>{const t=w.text.trim();if(!/[A-Za-z0-9]/.test(t)||w.confidence<50)return false;if(t.length===1)return /^[aAI0-9]$/.test(t)&&w.confidence>=70;return (t.match(/[A-Za-z0-9]/g).length/t.length)>=.5};
+function build(data){const out=[];let cur=null,prev=null;const push=()=>{if(cur&&cur.words.length)out.push(cur);cur={t:'P',words:[]}};push();
+ for(const l of data.lines||[]){const ws=(l.words||[]).filter(good).map(w=>w.text.trim().replace(/^[|_~`\\]+|[|_~`\\]+$/g,'')).filter(Boolean);if(!ws.length)continue;
+  const h=l.bbox.y1-l.bbox.y0;if(prev&&(l.bbox.y0-prev.bbox.y1>h*.6||/^([-–—•·*]|\d{1,2}[-.)])/.test(ws[0])))push();
+  cur.words.push(...ws.map(e=>({e})));prev=l}
+ push();return out.filter(p=>p.words.length)}
+function fromText(t){return t.split(/\n\s*\n/).map(p=>({t:'P',words:p.split(/\s+/).filter(Boolean).map(e=>({e}))})).filter(p=>p.words.length)}
+const GT='https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ar&dt=t&q=';
+async function gt(q){const j=await (await fetch(GT+encodeURIComponent(q))).json();return j[0].map(x=>x[0]).join('')}
+async function one(w){try{return await gt(w)}catch(e){if(CT)return await CT.translate(w);throw e}}
+async function translateAll(keys){const todo=keys.filter(k=>!(k in G)&&!(k in cache));
+ for(let i=0;i<todo.length;i+=40){const ch=todo.slice(i,i+40);pr(`ترجمة الكلمات ${Math.min(i+40,todo.length)}/${todo.length}`,85+10*i/todo.length);
+  let ok=false;try{const ls=(await gt(ch.join('\n'))).split('\n').map(s=>s.trim()).filter(Boolean);if(ls.length===ch.length){ch.forEach((w,k)=>cache[w]=ls[k]);ok=true}}catch(e){}
+  if(!ok)for(let j=0;j<ch.length;j+=5)await Promise.all(ch.slice(j,j+5).map(async w=>{try{cache[w]=await one(w)}catch(e){}}));keep()}}
+function pr(m,p){st(m);$('pg').hidden=false;$('pg').value=p}
+let cur='';
+async function initCT(){try{if(!self.Translator)return;const o={sourceLanguage:'en',targetLanguage:'ar'};if(await Promise.race([Translator.availability(o),new Promise(r=>setTimeout(r,1500))])==='available')CT=await Promise.race([Translator.create(o),new Promise(r=>setTimeout(r,3000))])||null}catch(e){}}
+$('go').onclick=async()=>{$('go').disabled=true;let worker;
+ try{let m;const txt=$('t').value.trim();
+  if(txt)m=fromText(txt);
+  else{if(!src){st('اختر صورة أو الصق نص.');return}
+   pr('تجهيز الصورة…',3);await new Promise(r=>setTimeout(r,30));
+   const base=prep(src,$('cl').checked);
+   initCT();
+   pr('تحميل محرك القراءة (أول مرة يتأخر)…',8);
+   worker=await Tesseract.createWorker('eng',1,{logger:x=>{if(x.status==='recognizing text')pr(cur,Math.min(80,15+x.progress*(cur.startsWith('فحص')?10:60)))}});
+   const small=scaleTo(base,1100);let best=0,bs=-1;
+   for(const d of [0,90,270,180]){cur=`فحص اتجاه الصورة (${d}°)…`;const r=await worker.recognize(rot(small,d));const s=score(r.data);if(s>bs){bs=s;best=d}if(s>=25)break}
+   if(bs<5){st('ما قدرت أقرأ نص واضح بالصورة. جرّب صورة أوضح وأقرب.');return}
+   cur='قراءة النص…';const full=rot(base,best);const r=await worker.recognize(full);
+   if(best){src=rot(src,best);show(src)}
+   m=build(r.data)}
+  if(!m.length){st('ما طلع نص.');return}
+  m.forEach(p=>{if(p.words.length<=7&&/:$/.test(p.words[p.words.length-1].e))p.t='H'});
+  await translateAll([...new Set(m.flatMap(p=>p.words.map(w=>key(w.e))).filter(k=>/[a-z]/.test(k)))]);
+  model=m;render();pr('✅ خلصت — اضغط على أي كلمة لتعديلها.',100)}
+ catch(e){st('صار خطأ: '+(e.message||e)+' (تأكد من الإنترنت)')}
+ finally{try{worker&&await worker.terminate()}catch(e){}$('go').disabled=false}};
+function render(){const o=$('out');o.textContent='';model.forEach((p,pi)=>{const d=document.createElement('div');d.className='p '+p.t;
+ p.words.forEach((w,wi)=>{const k=key(w.e);if(w.a===undefined||w.auto)w.a=/[a-z]/.test(k)?lookup(k):w.e;
+  const s=document.createElement('span');s.className='w';s.dataset.p=pi;s.dataset.w=wi;
+  const a=document.createElement('span');a.className='a';a.textContent=w.a;const e=document.createElement('span');e.className='e';e.textContent=w.e;s.append(a,e);d.append(s,' ')});o.append(d)});$('res').hidden=false}
+let sel=null;
+$('out').onclick=async e=>{const s=e.target.closest('.w');if(!s)return;sel=[+s.dataset.p,+s.dataset.w];const w=model[sel[0]].words[sel[1]];
+ $('pe').value=w.e;$('pa').value=w.a;$('alts').textContent='';$('pop').hidden=false;
+ try{const j=await (await fetch(GT+encodeURIComponent(key(w.e)||w.e)+'&dt=bd')).json();const set=new Set();(j[1]||[]).forEach(x=>(x[1]||[]).forEach(t=>set.add(t)));
+  [...set].slice(0,10).forEach(t=>{const c=document.createElement('span');c.textContent=t;c.onclick=()=>$('pa').value=t;$('alts').append(c)})}catch(_){}};
+$('no').onclick=()=>$('pop').hidden=true;
+$('del').onclick=()=>{model[sel[0]].words.splice(sel[1],1);$('pop').hidden=true;render()};
+$('ok').onclick=async()=>{const w=model[sel[0]].words[sel[1]],ne=$('pe').value.trim(),na=$('pa').value.trim();$('pop').hidden=true;
+ if(ne!==w.e&&na===w.a){w.e=ne;const k=key(ne);if(k&&!(k in G)&&!(k in cache)){try{cache[k]=await one(k);keep()}catch(e){}}w.a=lookup(k)}
+ else{w.e=ne;w.a=na;const k=key(ne);if(k&&na)cache[k]=na;keep()}render()};
+$('png').onclick=async()=>{const o=$('out');let s=2;if(o.offsetHeight*s>14000)s=Math.max(1,14000/o.offsetHeight);
+ try{const c=await html2canvas(o,{scale:s,backgroundColor:'#fff'});const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='translation.png';a.click()}catch(e){st('ما گدرت أحفظ الصورة، استخدم PDF أو لقطة شاشة.')}};
+$('pdf').onclick=()=>print();
+</script></body></html>
