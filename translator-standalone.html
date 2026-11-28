@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مترجم كلمة بكلمة</title>
+<style>
+body{margin:0;background:#f6f6f8;color:#111;font-family:system-ui,'DejaVu Sans',sans-serif;padding:16px;max-width:900px;margin-inline:auto}
+h1{font-size:20px}
+.card{background:#fff;border:1px solid #d8d8de;border-radius:12px;padding:14px;margin-bottom:14px}
+textarea{width:100%;min-height:90px;box-sizing:border-box;border:1px solid #ccc;border-radius:8px;padding:8px;font-size:15px}
+button,label.btn{display:inline-block;background:#1a5fb4;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-size:16px;cursor:pointer;margin:4px 0 4px 6px}
+button.s{background:#fff;color:#1a5fb4;border:1px solid #1a5fb4}
+button:disabled{opacity:.5}
+#st{color:#555;font-size:14px;margin-top:6px;min-height:20px}
+#cv{max-width:100%;max-height:260px;display:none;margin-top:8px;border-radius:8px}
+#wrap{overflow-x:auto}
+#out{background:#fff;padding:20px;direction:ltr;text-align:left;width:1000px;box-sizing:border-box}
+.p{margin:0 0 18px}.p.H .e{font-weight:bold}
+.w{display:inline-flex;flex-direction:column;align-items:center;margin:0 5px 12px;vertical-align:top}
+.a{font-size:16px;color:#c0392b;direction:rtl;line-height:1.5;white-space:nowrap;font-weight:bold;min-width:12px;outline:0}
+.e{font-size:21px;line-height:1.35}
+</style></head><body>
+<h1>📖 مترجم كلمة بكلمة (إنكليزي ← عربي)</h1>
+<div class="card">
+ <label class="btn">📷 ارفع صورة<input id="f" type="file" accept="image/*" hidden></label>
+ <button class="s" id="rl">↺ دوّر يسار</button><button class="s" id="rr">↻ دوّر يمين</button>
+ <canvas id="cv"></canvas>
+ <div style="margin:8px 0;color:#555;font-size:14px">أو الصق النص الإنكليزي (الفقرات تنفصل بسطر فارغ):</div>
+ <textarea id="t" dir="ltr"></textarea>
+ <button id="go">ترجم</button>
+ <div id="st"></div>
+</div>
+<div class="card" id="res" style="display:none">
+ <button id="save">💾 احفظ كصورة</button>
+ <div style="font-size:13px;color:#666">تگدر تضغط على أي كلمة عربية وتعدّلها قبل الحفظ.</div>
+ <div id="wrap"><div id="out"></div></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),st=m=>$('st').textContent=m;
+let src=null;
+const cv=$('cv'),cx=cv.getContext('2d');
+function draw(im){cv.width=im.width;cv.height=im.height;cx.drawImage(im,0,0);cv.style.display='block'}
+$('f').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();
+ im.onload=()=>{const s=Math.min(1,2400/Math.max(im.width,im.height));
+  const c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);src=c;draw(c)};
+ im.src=URL.createObjectURL(f)};
+function rot(d){if(!src)return;const c=document.createElement('canvas');c.width=src.height;c.height=src.width;const g=c.getContext('2d');
+ g.translate(c.width/2,c.height/2);g.rotate(d*Math.PI/2);g.drawImage(src,-src.width/2,-src.height/2);src=c;draw(c)}
+$('rl').onclick=()=>rot(-1);$('rr').onclick=()=>rot(1);
+const cache=(()=>{try{return JSON.parse(localStorage.getItem('wt')||'{}')}catch(e){return{}}})();
+const save=()=>{try{localStorage.setItem('wt',JSON.stringify(cache))}catch(e){}};
+const key=w=>w.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g,'').toLowerCase();
+async function gt(q){const r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ar&dt=t&q='+encodeURIComponent(q));
+ const j=await r.json();return j[0].map(x=>x[0]).join('')}
+async function translate(words){
+ const todo=words.filter(w=>w&&!cache[w]);
+ for(let i=0;i<todo.length;i+=40){
+  const ch=todo.slice(i,i+40);st(`⏳ ترجمة ${Math.min(i+40,todo.length)}/${todo.length}`);
+  try{const lines=(await gt(ch.join('\n'))).split('\n').map(s=>s.trim()).filter(Boolean);
+   if(lines.length===ch.length)ch.forEach((w,k)=>cache[w]=lines[k]);
+   else for(const w of ch)cache[w]=await gt(w)}
+  catch(e){for(const w of ch){try{cache[w]=await gt(w)}catch(_){}}}
+  save()}}
+$('go').onclick=async()=>{
+ $('go').disabled=true;
+ try{let text=$('t').value.trim();
+  if(!text&&src){st("⏳ قراءة الصورة (أول مرة تاخذ شوية)...");
+   const r=await Tesseract.recognize(src,'eng',{logger:m=>{if(m.status==='recognizing text')st("⏳ قراءة الصورة "+Math.round(m.progress*100)+"%")}});
+   text=r.data.text.trim();$('t').value=text}
+  if(!text){st("ارفع صورة أو الصق نص.");return}
+  const paras=text.split(/\n\s*\n/).map(p=>p.replace(/\s*\n\s*/g,' ').trim()).filter(Boolean);
+  const toks=paras.map(p=>p.split(/\s+/));
+  await translate([...new Set(toks.flat().map(key).filter(k=>/[a-z]/.test(k)))]);
+  const out=$('out');out.textContent='';
+  toks.forEach((p,i)=>{const d=document.createElement('div');d.className='p'+(i<2&&p.length<12?' H':'');
+   p.forEach(t=>{const k=key(t),w=document.createElement('span');w.className='w';
+    const a=document.createElement('span');a.className='a';a.contentEditable='true';a.textContent=/[a-z]/.test(k)?(cache[k]||'؟'):t;
+    const e=document.createElement('span');e.className='e';e.textContent=t;w.append(a,e);d.append(w,' ')});out.append(d)});
+  $('res').style.display='block';st("✅ خلصت — راجع النص الإنكليزي بالمربع إذا فيه أخطاء قراءة وعدّله وأعد الترجمة.")}
+ catch(e){st("صار خطأ: "+(e.message||e)+" (تأكد من الإنترنت)")}
+ $('go').disabled=false};
+$('save').onclick=async()=>{const c=await html2canvas($('out'),{scale:2,backgroundColor:'#fff'});
+ const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='translation.png';a.click()};
+</script></body></html>
